@@ -1,0 +1,26 @@
+# Development test files
+test_*.html
+test_*.vcf
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node modules (if added in future)
+node_modules/
+package-lock.json
+
+# Build outputs (if added in future)
+dist/
+build/

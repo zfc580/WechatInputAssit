@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微信输入法人名学习工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>微信输入法人名学习工具</h1>
+            <div class="usage-instructions">
+                <h3>使用说明：</h3>
+                <ol>
+                    <li>请在手机和电脑上都安装微信输入法</li>
+                    <li>确保设备间已成功关联</li>
+                    <li>当前电脑端必须正在使用微信输入法</li>
+                    <li>上传联系人文件（CSV/TXT/VCF格式）后，系统将自动提取中文人名并逐个复制到剪贴板</li>
+                    <li>微信输入法会自动学习这些中文人名，方便后续输入</li>
+                    <li>VCF格式会自动跳过非中文姓名，只提取有效中文人名</li>
+                </ol>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- 文件上传区域 -->
+            <section class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <p class="upload-text">点击或拖拽CSV/TXT/VCF文件到此处</p>
+                    <p class="upload-hint">支持CSV格式（第一列为姓名）、TXT格式（每行一个姓名）或VCF格式（vCard通讯录）</p>
+                    <input type="file" id="fileInput" accept=".csv,.txt,.vcf" hidden>
+                </div>
+            </section>
+
+            <!-- 联系人列表显示区域 -->
+            <section class="contacts-section" id="contactsSection" style="display: none;">
+                <h3>联系人列表 <span class="contact-count" id="contactCount">(0)</span></h3>
+                <div class="contacts-list" id="contactsList"></div>
+            </section>
+
+            <!-- 复制控制面板 -->
+            <section class="control-panel" id="controlPanel" style="display: none;">
+                <h3>复制设置</h3>
+
+                <div class="setting-group">
+                    <label for="intervalSlider">复制间隔：<span id="intervalValue">100</span>ms</label>
+                    <input type="range" id="intervalSlider" min="100" max="1000" value="100" step="50">
+                </div>
+
+                <div class="control-buttons">
+                    <button id="startBtn" class="btn btn-primary">开始复制</button>
+                    <button id="pauseBtn" class="btn btn-warning" disabled>暂停</button>
+                    <button id="resetBtn" class="btn btn-secondary">重置</button>
+                </div>
+
+                <!-- 进度显示 -->
+                <div class="progress-section">
+                    <div class="progress-info">
+                        <span>当前进度：<span id="currentProgress">0</span> / <span id="totalProgress">0</span></span>
+                        <span class="current-name">当前：<span id="currentName">-</span></span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 状态提示区域 -->
+            <section class="status-section">
+                <div id="statusMessage" class="status-message"></div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>© 2024 微信输入法人名学习工具</p>
+        </footer>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
