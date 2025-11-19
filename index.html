@@ -16,8 +16,9 @@
                     <li>请在手机和电脑上都安装微信输入法</li>
                     <li>确保设备间已成功关联</li>
                     <li>当前电脑端必须正在使用微信输入法</li>
-                    <li>上传联系人文件（CSV/TXT/VCF格式）后，系统将自动提取中文人名并逐个复制到剪贴板</li>
-                    <li>微信输入法会自动学习这些中文人名，方便后续输入</li>
+                    <li>上传联系人文件（CSV/TXT/VCF格式）后，系统将自动提取中文人名</li>
+                    <li>系统会将中文人名转换为拼音，然后模拟拼音输入并选择对应汉字</li>
+                    <li>微信输入法会自动学习这些中文人名，下次输入相同拼音时无需重新选字</li>
                     <li>VCF格式会自动跳过非中文姓名，只提取有效中文人名</li>
                 </ol>
             </div>
@@ -40,17 +41,17 @@
                 <div class="contacts-list" id="contactsList"></div>
             </section>
 
-            <!-- 复制控制面板 -->
+            <!-- 输入法学习控制面板 -->
             <section class="control-panel" id="controlPanel" style="display: none;">
-                <h3>复制设置</h3>
+                <h3>输入法学习设置</h3>
 
                 <div class="setting-group">
-                    <label for="intervalSlider">复制间隔：<span id="intervalValue">100</span>ms</label>
+                    <label for="intervalSlider">输入间隔：<span id="intervalValue">100</span>ms</label>
                     <input type="range" id="intervalSlider" min="100" max="1000" value="100" step="50">
                 </div>
 
                 <div class="control-buttons">
-                    <button id="startBtn" class="btn btn-primary">开始复制</button>
+                    <button id="startBtn" class="btn btn-primary">开始学习</button>
                     <button id="pauseBtn" class="btn btn-warning" disabled>暂停</button>
                     <button id="resetBtn" class="btn btn-secondary">重置</button>
                 </div>

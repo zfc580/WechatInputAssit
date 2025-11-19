@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>健壮剪贴板复制测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+        .test-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+        .test-card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        .test-card h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+        button {
+            margin: 8px;
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+        button:hover:not(:disabled) {
+            background: #5a67d8;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .danger-btn {
+            background: #dc3545;
+        }
+        .danger-btn:hover {
+            background: #c82333;
+        }
+        .success-btn {
+            background: #28a745;
+        }
+        .success-btn:hover {
+            background: #1e7e34;
+        }
+        #status {
+            margin-top: 20px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 4px;
+            word-wrap: break-word;
+        }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .success { background: #d1e7dd; color: #0f5132; }
+        .warning { background: #fff3cd; color: #664d03; }
+        .error { background: #f8d7da; color: #721c24; }
+        .progress {
+            margin: 20px 0;
+            text-align: center;
+            font-weight: bold;
+            color: #667eea;
+            font-size: 18px;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            padding: 15px;
+            background: #e9ecef;
+            border-radius: 8px;
+        }
+        .stat-item {
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 健壮剪贴板复制测试</h1>
+        <p style="text-align: center; color: #666; margin-bottom: 30px;">
+            测试多重复制策略，解决各种剪贴板问题
+        </p>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-number" id="successCount">0</div>
+                <div class="stat-label">成功</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="failureCount">0</div>
+                <div class="stat-label">失败</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="totalAttempts">0</div>
+                <div class="stat-label">总尝试</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="successRate">0%</div>
+                <div class="stat-label">成功率</div>
+            </div>
+        </div>
+
+        <div class="test-grid">
+            <div class="test-card">
+                <h3>🧪 基础测试</h3>
+                <button onclick="testSingleCopy()">单次复制</button>
+                <button onclick="testBatchCopy(10)">10次批量</button>
+                <button onclick="testBatchCopy(50)">50次批量</button>
+            </div>
+
+            <div class="test-card">
+                <h3>⚡ 快速测试</h3>
+                <button onclick="testRapidCopy()">快速连续</button>
+                <button onclick="testNoDelayCopy()">无延迟复制</button>
+                <button onclick="testStressTest()">压力测试</button>
+            </div>
+
+            <div class="test-card">
+                <h3>🔧 边界测试</h3>
+                <button onclick="testLongNames()">长姓名测试</button>
+                <button onclick="testSpecialChars()">特殊字符</button>
+                <button onclick="testEmptyAndInvalid()">空值无效</button>
+            </div>
+
+            <div class="test-card">
+                <h3>🚨 错误恢复</h3>
+                <button onclick="testErrorRecovery()">错误恢复</button>
+                <button onclick="testRetryMechanism()">重试机制</button>
+                <button onclick="testBrowserCompatibility()">兼容性测试</button>
+            </div>
+
+            <div class="test-card">
+                <h3>📊 性能测试</h3>
+                <button onclick="testSpeedBenchmark()">速度基准</button>
+                <button onclick="testMemoryUsage()">内存使用</button>
+                <button onclick="testConcurrentCopy()">并发测试</button>
+            </div>
+
+            <div class="test-card">
+                <h3>🔧 控制</h3>
+                <button onclick="clearLog()" class="danger-btn">清空日志</button>
+                <button onclick="resetStats()" class="danger-btn">重置统计</button>
+                <button onclick="exportLog()" class="success-btn">导出日志</button>
+            </div>
+        </div>
+
+        <div class="progress" id="progress" style="display: none;"></div>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        let testRunning = false;
+        let stats = {
+            success: 0,
+            failure: 0,
+            total: 0
+        };
+
+        function log(message, type = 'info') {
+            const status = document.getElementById('status');
+            const time = new Date().toLocaleTimeString();
+            const className = type || 'info';
+
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${className}`;
+            entry.innerHTML = `<strong>[${time}]</strong> ${message}`;
+
+            status.appendChild(entry);
+            status.scrollTop = status.scrollHeight;
+            console.log(`[${time}] ${message}`);
+        }
+
+        function updateProgress(current, total) {
+            const progress = document.getElementById('progress');
+            if (total > 0) {
+                progress.style.display = 'block';
+                const percent = Math.round(current/total*100);
+                progress.textContent = `进度: ${current}/${total} (${percent}%)`;
+            } else {
+                progress.style.display = 'none';
+            }
+        }
+
+        function updateStats(success = null, failure = null) {
+            if (success !== null) stats.success += success;
+            if (failure !== null) stats.failure += failure;
+            stats.total = stats.success + stats.failure;
+
+            document.getElementById('successCount').textContent = stats.success;
+            document.getElementById('failureCount').textContent = stats.failure;
+            document.getElementById('totalAttempts').textContent = stats.total;
+            document.getElementById('successRate').textContent =
+                stats.total > 0 ? Math.round(stats.success/stats.total*100) + '%' : '0%';
+        }
+
+        function setTestRunning(running) {
+            testRunning = running;
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => {
+                if (!btn.classList.contains('danger-btn') && !btn.classList.contains('success-btn')) {
+                    btn.disabled = running;
+                }
+            });
+        }
+
+        function clearLog() {
+            document.getElementById('status').innerHTML = '';
+            document.getElementById('progress').style.display = 'none';
+        }
+
+        function resetStats() {
+            stats = { success: 0, failure: 0, total: 0 };
+            updateStats(0, 0);
+        }
+
+        function exportLog() {
+            const logContent = document.getElementById('status').innerText;
+            const blob = new Blob([logContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `clipboard-test-log-${new Date().toISOString().slice(0,19).replace(/:/g, '-')}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 多重复制策略
+        async function copyWithMultipleMethods(text) {
+            log(`尝试复制: "${text}"`);
+
+            // 方法1：现代剪贴板API
+            if (navigator.clipboard && navigator.permissions) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    log('✅ 现代剪贴板API成功', 'success');
+                    updateStats(1, 0);
+                    return true;
+                } catch (error) {
+                    log(`现代剪贴板API失败: ${error.message}`);
+                }
+            }
+
+            // 方法2：改进的execCommand
+            if (await copyWithExecCommand(text)) {
+                log('✅ 改进的execCommand成功', 'success');
+                updateStats(1, 0);
+                return true;
+            }
+
+            // 方法3：基础execCommand
+            if (await copyWithBasicExecCommand(text)) {
+                log('✅ 基础execCommand成功', 'success');
+                updateStats(1, 0);
+                return true;
+            }
+
+            // 方法4：点击复制法
+            if (await copyWithClickMethod(text)) {
+                log('✅ 点击复制法成功', 'success');
+                updateStats(1, 0);
+                return true;
+            }
+
+            log('❌ 所有复制方法都失败了', 'error');
+            updateStats(0, 1);
+            return false;
+        }
+
+        async function copyWithExecCommand(text) {
+            try {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    width: 100px;
+                    height: 50px;
+                    opacity: 0.01;
+                    border: none;
+                    outline: none;
+                    background: white;
+                    color: white;
+                    font-size: 16px;
+                    z-index: 999999;
+                    padding: 5px;
+                `;
+
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                textArea.setSelectionRange(0, text.length);
+
+                await new Promise(resolve => setTimeout(resolve, 10));
+                const success = document.execCommand('copy');
+                document.body.removeChild(textArea);
+
+                return success;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        async function copyWithBasicExecCommand(text) {
+            try {
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'absolute';
+                textArea.style.left = '-9999px';
+                document.body.appendChild(textArea);
+                textArea.select();
+
+                const success = document.execCommand('copy');
+                document.body.removeChild(textArea);
+
+                return success;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        async function copyWithClickMethod(text) {
+            try {
+                const tempDiv = document.createElement('div');
+                tempDiv.textContent = text;
+                tempDiv.style.cssText = `
+                    position: fixed;
+                    top: 50%;
+                    left: 50%;
+                    transform: translate(-50%, -50%);
+                    background: white;
+                    border: 1px solid #ccc;
+                    padding: 10px;
+                    font-size: 16px;
+                    z-index: 999999;
+                    cursor: pointer;
+                    user-select: all;
+                `;
+
+                document.body.appendChild(tempDiv);
+
+                const range = document.createRange();
+                range.selectNodeContents(tempDiv);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+
+                const event = new KeyboardEvent('keydown', {
+                    key: 'c',
+                    ctrlKey: true,
+                    code: 'KeyC'
+                });
+
+                document.dispatchEvent(event);
+                await new Promise(resolve => setTimeout(resolve, 10));
+
+                const success = document.execCommand('copy');
+                document.body.removeChild(tempDiv);
+
+                return success;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        // 测试函数
+        async function testSingleCopy() {
+            log('开始单次复制测试...');
+            await copyWithMultipleMethods('张三');
+            log('单次复制测试完成', 'success');
+        }
+
+        async function testBatchCopy(count) {
+            setTestRunning(true);
+            log(`开始${count}次批量复制测试...`);
+
+            const names = generateTestNames(count);
+            updateProgress(0, count);
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, count);
+                await copyWithMultipleMethods(names[i]);
+                // 200ms间隔
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log(`${count}次批量复制测试完成`, 'success');
+        }
+
+        async function testRapidCopy() {
+            setTestRunning(true);
+            log('开始快速连续复制测试...');
+
+            const names = generateTestNames(20);
+            updateProgress(0, names.length);
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                await copyWithMultipleMethods(names[i]);
+                // 50ms快速间隔
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('快速连续复制测试完成', 'success');
+        }
+
+        async function testNoDelayCopy() {
+            setTestRunning(true);
+            log('开始无延迟复制测试...');
+
+            const names = generateTestNames(10);
+            updateProgress(0, names.length);
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                await copyWithMultipleMethods(names[i]);
+                // 无延迟，测试最大速度
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('无延迟复制测试完成', 'success');
+        }
+
+        async function testStressTest() {
+            setTestRunning(true);
+            log('开始压力测试（100次快速复制）...');
+
+            const names = generateTestNames(100);
+            updateProgress(0, names.length);
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                await copyWithMultipleMethods(names[i]);
+                // 超快速间隔
+                await new Promise(resolve => setTimeout(resolve, 20));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('压力测试完成', 'success');
+        }
+
+        function generateTestNames(count) {
+            const surnames = ['张', '李', '王', '刘', '陈', '杨', '黄', '赵', '周', '吴'];
+            const givenNames = ['伟', '芳', '娜', '秀英', '敏', '静', '丽', '强', '磊', '军'];
+            const names = [];
+
+            for (let i = 0; i < count; i++) {
+                const surname = surnames[Math.floor(Math.random() * surnames.length)];
+                const givenName = givenNames[Math.floor(Math.random() * givenNames.length)];
+                names.push(`${surname}${givenName}`);
+            }
+
+            return names;
+        }
+
+        // 其他测试函数...
+        async function testLongNames() {
+            setTestRunning(true);
+            log('开始长姓名测试...');
+
+            const longNames = [
+                '司马南宫诸葛亮东方不败',
+                '欧阳修司马相如上官婉儿',
+                '皇甫嵩司徒雷登尉迟恭',
+                '端木赐公输班墨子',
+                '长孙无忌房玄龄杜如晦'
+            ];
+
+            updateProgress(0, longNames.length);
+            for (let i = 0; i < longNames.length; i++) {
+                updateProgress(i + 1, longNames.length);
+                await copyWithMultipleMethods(longNames[i]);
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('长姓名测试完成', 'success');
+        }
+
+        async function testSpecialChars() {
+            setTestRunning(true);
+            log('开始特殊字符测试...');
+
+            const specialNames = [
+                '张三@公司',
+                '李四(经理)',
+                '王五-工程师',
+                '赵六2024',
+                '钱七_主管'
+            ];
+
+            updateProgress(0, specialNames.length);
+            for (let i = 0; i < specialNames.length; i++) {
+                updateProgress(i + 1, specialNames.length);
+                await copyWithMultipleMethods(specialNames[i]);
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('特殊字符测试完成', 'success');
+        }
+
+        async function testEmptyAndInvalid() {
+            setTestRunning(true);
+            log('开始空值和无效测试...');
+
+            const testCases = [
+                '', // 空字符串
+                ' ', // 空格
+                '   ', // 多个空格
+                '\t\n', // 制表符和换行
+                'null', // 字符串"null"
+                'undefined' // 字符串"undefined"
+            ];
+
+            updateProgress(0, testCases.length);
+            for (let i = 0; i < testCases.length; i++) {
+                updateProgress(i + 1, testCases.length);
+                const result = await copyWithMultipleMethods(testCases[i]);
+                log(`测试案例 ${i+1}: ${result ? '成功' : '失败'}`, result ? 'success' : 'warning');
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('空值和无效测试完成', 'success');
+        }
+
+        async function testErrorRecovery() {
+            setTestRunning(true);
+            log('开始错误恢复测试...');
+
+            const testNames = ['恢复测试1', '恢复测试2', '恢复测试3'];
+            updateProgress(0, testNames.length);
+
+            for (let i = 0; i < testNames.length; i++) {
+                updateProgress(i + 1, testNames.length);
+                await copyWithMultipleMethods(testNames[i]);
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('错误恢复测试完成', 'success');
+        }
+
+        async function testRetryMechanism() {
+            log('重试机制已集成在多重复制策略中', 'info');
+            log('每个复制方法都会按顺序尝试，直到成功或全部失败', 'info');
+        }
+
+        async function testBrowserCompatibility() {
+            log('浏览器兼容性信息：', 'info');
+            log(`- User Agent: ${navigator.userAgent}`, 'info');
+            log(`- Platform: ${navigator.platform}`, 'info');
+            log(`- Clipboard API: ${navigator.clipboard ? '支持' : '不支持'}`, 'info');
+            log(`- Permissions API: ${navigator.permissions ? '支持' : '不支持'}`, 'info');
+            log(`- execCommand: ${document.execCommand ? '支持' : '不支持'}`, 'info');
+        }
+
+        async function testSpeedBenchmark() {
+            setTestRunning(true);
+            log('开始速度基准测试...');
+
+            const names = generateTestNames(50);
+            const startTime = performance.now();
+            updateProgress(0, names.length);
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                await copyWithMultipleMethods(names[i]);
+                // 最小间隔，测试最大吞吐量
+                await new Promise(resolve => setTimeout(resolve, 30));
+            }
+
+            const endTime = performance.now();
+            const duration = endTime - startTime;
+            const avgTime = duration / names.length;
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+
+            log(`速度基准测试完成`, 'success');
+            log(`总时间: ${duration.toFixed(2)}ms`, 'info');
+            log(`平均每次: ${avgTime.toFixed(2)}ms`, 'info');
+            log(`吞吐量: ${(1000/avgTime).toFixed(2)} 次/秒`, 'info');
+        }
+
+        async function testMemoryUsage() {
+            if (performance.memory) {
+                log('内存使用情况：', 'info');
+                log(`- 已使用: ${(performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(2)} MB`, 'info');
+                log(`- 总分配: ${(performance.memory.totalJSHeapSize / 1024 / 1024).toFixed(2)} MB`, 'info');
+                log(`- 限制: ${(performance.memory.jsHeapSizeLimit / 1024 / 1024).toFixed(2)} MB`, 'info');
+            } else {
+                log('浏览器不支持内存监控', 'warning');
+            }
+        }
+
+        async function testConcurrentCopy() {
+            setTestRunning(true);
+            log('开始并发测试（同时启动多个复制）...');
+
+            const names = generateTestNames(10);
+            const promises = names.map((name, index) =>
+                new Promise(resolve => {
+                    setTimeout(async () => {
+                        await copyWithMultipleMethods(name);
+                        resolve();
+                    }, index * 100); // 错开启动时间
+                })
+            );
+
+            await Promise.all(promises);
+            setTestRunning(false);
+            log('并发测试完成', 'success');
+        }
+
+        // 页面加载完成
+        window.addEventListener('load', () => {
+            log('健壮剪贴板复制测试页面已加载', 'success');
+            log('使用多重复制策略，确保最大兼容性', 'info');
+            log('选择测试按钮开始测试各种复制场景', 'info');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>最终剪贴板修复测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            margin: 30px 0;
+            padding: 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            background: #f8f9fa;
+        }
+        button {
+            margin: 8px;
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        #status {
+            margin-top: 20px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .info { background: #d1ecf1; color: #0c5460; }
+        .success { background: #d1e7dd; color: #0f5132; }
+        .warning { background: #fff3cd; color: #664d03; }
+        .error { background: #f8d7da; color: #721c24; }
+        .progress {
+            margin: 20px 0;
+            text-align: center;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .clear-btn {
+            background: #dc3545;
+        }
+        .clear-btn:hover {
+            background: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>最终剪贴板修复测试</h1>
+        <p style="text-align: center; color: #666; margin-bottom: 30px;">
+            测试修复后的连续复制功能，应该不会出现权限弹窗中断
+        </p>
+
+        <div class="test-section">
+            <h3>基础测试</h3>
+            <button onclick="testSingleCopy()">单次复制测试</button>
+            <button onclick="testMultipleCopy()">多次复制测试（10个名字）</button>
+            <button onclick="testContinuousCopy()">连续复制测试（快速模式）</button>
+        </div>
+
+        <div class="test-section">
+            <h3>批量测试</h3>
+            <button onclick="testBatchCopy50()">批量复制50个姓名</button>
+            <button onclick="testBatchCopy100()">批量复制100个姓名</button>
+            <button onclick="testLongNameTest()">长姓名测试</button>
+        </div>
+
+        <div class="test-section">
+            <h3>边界情况测试</h3>
+            <button onclick="testQuickSuccession()">快速连续复制</button>
+            <button onclick="testErrorRecovery()">错误恢复测试</button>
+            <button onclick="testSpecialChars()">特殊字符测试</button>
+        </div>
+
+        <div class="progress" id="progress" style="display: none;"></div>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <button class="clear-btn" onclick="clearLog()">清空日志</button>
+        </div>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        let testRunning = false;
+        let currentTestIndex = 0;
+        let totalTestCount = 0;
+
+        function log(message, type = 'info') {
+            const status = document.getElementById('status');
+            const time = new Date().toLocaleTimeString();
+            const className = type || 'info';
+
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${className}`;
+            entry.innerHTML = `<strong>[${time}]</strong> ${message}`;
+
+            status.appendChild(entry);
+            status.scrollTop = status.scrollHeight;
+
+            console.log(`[${time}] ${message}`);
+        }
+
+        function updateProgress(current, total) {
+            const progress = document.getElementById('progress');
+            if (total > 0) {
+                progress.style.display = 'block';
+                progress.textContent = `进度: ${current}/${total} (${Math.round(current/total*100)}%)`;
+            } else {
+                progress.style.display = 'none';
+            }
+        }
+
+        function clearLog() {
+            document.getElementById('status').innerHTML = '';
+            document.getElementById('progress').style.display = 'none';
+        }
+
+        function setTestRunning(running) {
+            testRunning = running;
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => {
+                if (!btn.classList.contains('clear-btn')) {
+                    btn.disabled = running;
+                }
+            });
+        }
+
+        async function copyToClipboard(text) {
+            try {
+                log(`复制: "${text}"`);
+
+                // 创建临时文本元素
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    width: 2px;
+                    height: 2px;
+                    opacity: 0;
+                    border: none;
+                    outline: none;
+                    box-shadow: none;
+                    background: transparent;
+                    pointer-events: none;
+                    z-index: -9999;
+                    font-size: 16px;
+                    line-height: 1;
+                    padding: 0;
+                    margin: 0;
+                    white-space: nowrap;
+                    overflow: hidden;
+                `;
+
+                document.body.appendChild(textArea);
+
+                // 确保元素获得焦点并选择所有文本
+                textArea.focus();
+                textArea.select();
+                textArea.setSelectionRange(0, text.length);
+
+                // 执行复制操作
+                const success = document.execCommand('copy');
+
+                // 清理DOM
+                document.body.removeChild(textArea);
+
+                if (success) {
+                    log(`✅ 复制成功: "${text}"`, 'success');
+                    return true;
+                } else {
+                    throw new Error('execCommand返回false');
+                }
+
+            } catch (error) {
+                log(`❌ 复制失败: "${text}" - ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        function generateTestNames(count) {
+            const surnames = ['张', '李', '王', '刘', '陈', '杨', '黄', '赵', '周', '吴'];
+            const givenNames = ['伟', '芳', '娜', '秀英', '敏', '静', '丽', '强', '磊', '军'];
+            const names = [];
+
+            for (let i = 0; i < count; i++) {
+                const surname = surnames[Math.floor(Math.random() * surnames.length)];
+                const givenName = givenNames[Math.floor(Math.random() * givenNames.length)];
+                names.push(`${surname}${givenName}`);
+            }
+
+            return names;
+        }
+
+        async function testSingleCopy() {
+            log('开始单次复制测试...');
+            await copyToClipboard('张三');
+            log('单次复制测试完成', 'success');
+        }
+
+        async function testMultipleCopy() {
+            setTestRunning(true);
+            log('开始多次复制测试（10个姓名）...');
+
+            const names = generateTestNames(10);
+            currentTestIndex = 0;
+            totalTestCount = names.length;
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                const success = await copyToClipboard(names[i]);
+                if (!success) {
+                    log('多次复制测试遇到失败', 'error');
+                    break;
+                }
+                // 100ms间隔
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('多次复制测试完成', 'success');
+        }
+
+        async function testContinuousCopy() {
+            setTestRunning(true);
+            log('开始连续复制测试（快速模式）...');
+
+            const names = generateTestNames(20);
+            currentTestIndex = 0;
+            totalTestCount = names.length;
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                await copyToClipboard(names[i]);
+                // 50ms快速间隔
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('连续复制测试完成', 'success');
+        }
+
+        async function testBatchCopy50() {
+            setTestRunning(true);
+            log('开始批量复制50个姓名...');
+
+            const names = generateTestNames(50);
+            currentTestIndex = 0;
+            totalTestCount = names.length;
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                const success = await copyToClipboard(names[i]);
+                if (!success) {
+                    log('批量复制测试遇到失败，继续下一个...', 'warning');
+                }
+                // 200ms间隔，模拟实际使用场景
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('批量复制50个姓名完成', 'success');
+        }
+
+        async function testBatchCopy100() {
+            setTestRunning(true);
+            log('开始批量复制100个姓名...');
+
+            const names = generateTestNames(100);
+            currentTestIndex = 0;
+            totalTestCount = names.length;
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                const success = await copyToClipboard(names[i]);
+                if (!success) {
+                    log('批量复制测试遇到失败，继续下一个...', 'warning');
+                }
+                // 150ms间隔
+                await new Promise(resolve => setTimeout(resolve, 150));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('批量复制100个姓名完成', 'success');
+        }
+
+        async function testLongNameTest() {
+            setTestRunning(true);
+            log('开始长姓名测试...');
+
+            const longNames = [
+                '司马南宫诸葛亮东方不败',
+                '欧阳修司马相如上官婉儿',
+                '皇甫嵩司徒雷登尉迟恭',
+                '端木赐公输班墨子',
+                '长孙无忌房玄龄杜如晦'
+            ];
+
+            for (let i = 0; i < longNames.length; i++) {
+                updateProgress(i + 1, longNames.length);
+                await copyToClipboard(longNames[i]);
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('长姓名测试完成', 'success');
+        }
+
+        async function testQuickSuccession() {
+            setTestRunning(true);
+            log('开始快速连续复制测试（无延迟）...');
+
+            const names = generateTestNames(15);
+            currentTestIndex = 0;
+            totalTestCount = names.length;
+
+            for (let i = 0; i < names.length; i++) {
+                updateProgress(i + 1, names.length);
+                await copyToClipboard(names[i]);
+                // 无延迟，最大速度测试
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('快速连续复制测试完成', 'success');
+        }
+
+        async function testErrorRecovery() {
+            setTestRunning(true);
+            log('开始错误恢复测试...');
+
+            const testNames = ['测试1', '测试2', '测试3'];
+
+            for (let i = 0; i < testNames.length; i++) {
+                updateProgress(i + 1, testNames.length);
+
+                try {
+                    await copyToClipboard(testNames[i]);
+                } catch (error) {
+                    log(`遇到错误，尝试恢复: ${error.message}`, 'warning');
+                    // 自动重试
+                    await copyToClipboard(testNames[i]);
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('错误恢复测试完成', 'success');
+        }
+
+        async function testSpecialChars() {
+            setTestRunning(true);
+            log('开始特殊字符测试...');
+
+            const specialNames = [
+                '张三@公司',
+                '李四(经理)',
+                '王五-工程师',
+                '赵六2024',
+                '钱七_主管'
+            ];
+
+            for (let i = 0; i < specialNames.length; i++) {
+                updateProgress(i + 1, specialNames.length);
+                await copyToClipboard(specialNames[i]);
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+
+            updateProgress(0, 0);
+            setTestRunning(false);
+            log('特殊字符测试完成', 'success');
+        }
+
+        // 页面加载完成后的初始化
+        window.addEventListener('load', () => {
+            log('剪贴板测试页面加载完成', 'info');
+            log('使用execCommand复制模式，避免权限弹窗', 'info');
+            log('点击按钮开始测试各种复制场景', 'info');
+        });
+    </script>
+</body>
+</html>
